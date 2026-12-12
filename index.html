@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="在飘雪的山谷里转动 3D 圣诞树，点亮树顶星光，打开礼盒收下祝福。">
+<title>Christmas Wonderland · 603Astra</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffd786' d='M16 0l4 11 12 1-9 8 3 12-10-7-10 7 3-12-9-8 12-1z'/%3E%3C/svg%3E">
+</head>
+<body>
+<svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></symbol>
+  <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 17h6m-5 3h4m-4-6c0-2-3.5-2.6-3.5-6a5.5 5.5 0 0 1 11 0c0 3.4-3.5 4-3.5 6zM2.5 8h1M21.5 8h-1M4 2l1 1m14 0 1-1"/></symbol>
+  <symbol id="flake" viewBox="0 0 24 24"><path d="M12 1v22M9 3l3 3 3-3m-6 18 3-3 3 3M2.47 6.5l19.06 11M2.47 17.5l19.06-11M3 10l3.8-1L6 5m15 9-3.8 1 .8 4M3 14l3.8 1L6 19M21 10l-3.8-1 .8-4"/></symbol>
+  <symbol id="bauble" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 6V4h6v2M12 4V1M4 14l4 2.5 4-3.5 4 3.5 4-2.5M7 12q1-2 3-2.7"/></symbol>
+  <symbol id="orbit" viewBox="0 0 24 24"><path d="M8 6C4 7 2 8.5 2 11c0 3.2 4 5 10 5h2m2-10c4 1 6 2.5 6 5 0 1.7-1.2 2.8-3 3.6M11 13l3.5 3-3.5 3"/><circle cx="12" cy="8.5" r="2.4"/></symbol>
+  <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M12 17v4m-5 0h10"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M4 5v5h5M4 10a8.3 8.3 0 1 1 .8 6"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M4 15v5h5"/></symbol>
+  <symbol id="leave" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></symbol>
+  <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M5 10h14M12 2v8"/></symbol>
+  <symbol id="pointer" viewBox="0 0 24 24"><path d="m9 9 5 13 2-5 5-2zM9 2v3M4 4l2 2m-4 4h3m1 4-2 2M15 4l-2 2"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="collapse" viewBox="0 0 24 24"><path d="m6 6 6 6-6 6M13 6l6 6-6 6"/></symbol>
+</svg>
+<canvas aria-label="圣诞树三维场景"></canvas>
+<div class="shade"></div>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" stroke="none" d="M20 0C21.7 16 24 18.5 39 20 24 21 21.7 24 20 40 18 24 16 21 1 20 16 18.5 18 16 20 0Z"/><path d="m10 10 20 20m0-20L10 30"/></svg>
+    603ASTRA<span></span>
+  </div>
+  <h1 lang="en">Christmas<br><em>Wonderland</em></h1>
+  <p>愿星光与初雪，捎来平安与喜乐。</p>
+</header>
+<button id="expand" class="glass" aria-label="展开场景控制" aria-controls="panel" hidden><svg><use href="#sliders"/></svg></button>
+<aside id="panel" class="glass" aria-label="场景控制">
+  <div class="panel-title">
+    <h2><svg><use href="#sliders"/></svg>场景控制</h2>
+    <button id="collapsePanel" aria-label="收起场景控制"><svg><use href="#collapse"/></svg></button>
+  </div>
+  <section>
+    <div class="row"><h3><svg><use href="#bulb"/></svg>圣诞灯光</h3><button data-switch="lit" aria-label="圣诞灯光" role="switch"></button></div>
+    <div class="options" data-group="lit">
+      <div class="segment modes" data-key="mode" role="group" aria-label="灯光配色">
+        <button><i></i>暖金</button><button><i></i>彩色</button><button><i></i>冰蓝</button>
+      </div>
+      <label class="range">亮度<input type="range" id="brightness" min="0" max="100"><output for="brightness"></output></label>
+      <label class="row">闪烁模式<span class="select"><select id="rhythm" aria-label="闪烁模式">
+        <option>静态常亮</option><option>柔和呼吸</option><option>随机闪烁</option><option>波浪追逐</option>
+      </select><svg><use href="#down"/></svg></span></label>
+    </div>
+  </section>
+  <section>
+    <div class="row"><h3><svg><use href="#flake"/></svg>飘雪天气</h3><button data-switch="snow" aria-label="飘雪天气" role="switch"></button></div>
+    <div class="options" data-group="snow">
+      <label class="range">密度<input type="range" id="density" min="0" max="100"><output for="density"></output></label>
+      <label class="range">速度<input type="range" id="speed" min="0" max="100"><output for="speed"></output></label>
+      <div class="row">雪花大小<div class="segment" data-key="big" role="group" aria-label="雪花大小"><button>普通</button><button>大型</button></div></div>
+    </div>
+  </section>
+  <section class="end">
+    <div class="row"><h3><svg><use href="#bauble"/></svg>树上挂饰</h3><button data-switch="decor" aria-label="树上挂饰" role="switch"></button></div>
+    <div class="row"><h3><svg><use href="#orbit"/></svg>自动旋转</h3><button data-switch="auto" aria-label="自动旋转" role="switch"></button></div>
+    <div class="row"><h3><svg><use href="#screen"/></svg>画质</h3><div class="segment" data-key="quality" role="group" aria-label="画质"><button>低</button><button>中</button><button>高</button></div></div>
+  </section>
+</aside>
+<div id="tip" role="status" hidden></div>
+<footer>
+  <div class="info">
+    <div class="status"><i></i><span id="rotation"></span><b></b><span id="color"></span><b></b><span id="weather"></span></div>
+    <div class="help">
+      <span><svg><use href="#mouse"/><path fill="currentColor" d="M6 9a6 6 0 0 1 5-6v6Z"/></svg>左键旋转</span>
+      <span><svg><use href="#mouse"/><path stroke-width="4" d="M12 5v3"/></svg>滚轮缩放</span>
+      <span><svg><use href="#mouse"/><path fill="currentColor" d="M18 9a6 6 0 0 0-5-6v6Z"/></svg>右键平移</span>
+      <span><svg><use href="#pointer"/></svg>点击挂饰或礼盒</span>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="resetScene" class="glass"><svg><use href="#reset"/></svg>重置场景</button>
+    <button id="fullscreen" class="glass"><svg><use href="#full"/></svg><span>全屏</span></button>
+  </div>
+</footer>
+<div id="error" role="alert"></div>
+<script src="wonderland.js"></script>
+</body>
+</html>

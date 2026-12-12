@@ -1,0 +1,102 @@
+import * as T from 'three';
+import { showTip,hideTip } from './panel.js';
+
+const labels={red:'红宝石彩球',gold:'鎏金彩球',silver:'银霜彩球',blue:'蓝宝石彩球',
+  star:'金色星饰',flake:'水晶雪花',bell:'平安铃铛',parcel:'圣诞小礼物'};
+
+export function picking(canvas,camera,tree,sites,star,gifts,decorations) {
+  const ray=new T.Raycaster(), sphere=new T.Sphere(), hit=new T.Vector3();
+  const highlight=new T.Mesh(new T.SphereGeometry(1,32,22),new T.ShaderMaterial({
+    transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+    vertexShader:`
+      varying float rim;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        rim=pow(1.-max(0.,dot(normalMatrix*normal*length(modelMatrix[0].xyz),normalize(-p.xyz))),1.8);
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`varying float rim;
+      void main(){gl_FragColor=vec4(vec3(1.,.63,.13)*(.15+rim*6.),1.);}`
+  }));
+  tree.add(highlight);
+  const pointer=new T.Vector2();
+  function pick(x,y){
+    pointer.set(2*x/innerWidth-1,1-2*y/innerHeight);
+    ray.setFromCamera(pointer,camera);
+    sphere.set(star.star.position,.574);
+    if(ray.ray.intersectsSphere(sphere))return star;
+    let nearest=Infinity, object=null;
+    const box=ray.intersectObjects(gifts.targets,true)[0];
+    if(box){
+      object=box.object.parent;
+      nearest=box.distance;
+    }
+    // Test the small ornament bounds in world space, skipping the far side of the canopy.
+    if(decorations.visible)for(const site of sites){
+      sphere.center.copy(site.position).applyMatrix4(tree.matrixWorld);
+      const p=sphere.center;
+      if(p.x*camera.position.x+p.z*camera.position.z+.36*(camera.position.y-p.y)<-.06)continue;
+      sphere.radius=site.r*1.12;
+      if(ray.ray.intersectSphere(sphere,hit)){
+        const distance=hit.distanceTo(camera.position);
+        if(distance<nearest){nearest=distance;object=site}
+      }
+    }
+    return object;
+  }
+  let start=null, selected=null, stamp=0;
+  function clear(){
+    highlight.visible=false;
+    selected?.glow?.(0);
+    selected=null;
+    hideTip();
+  }
+  clear();
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.isPrimary && e.button===0)start={x:e.clientX,y:e.clientY};
+    else start=null;
+    clear();
+    canvas.style.cursor='grabbing';
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(start && Math.hypot(start.x-e.clientX,start.y-e.clientY)>5)start=null;
+    if(!e.buttons && e.pointerType==='mouse')
+      canvas.style.cursor=pick(e.clientX,e.clientY)?'pointer':'grab';
+    if(!e.isPrimary)start=null;
+  });
+  canvas.addEventListener('pointercancel',()=>{start=null;canvas.style.cursor='grab'});
+  canvas.addEventListener('pointerup',e=>{
+    canvas.style.cursor='grab';
+    if(!start||e.button!==0)return;
+    start=null;
+    const x=e.clientX,y=e.clientY, item=pick(x,y);
+    if(!item)return;
+    canvas.style.cursor='pointer';
+    if(item===star){
+      star.trigger();
+      showTip('星愿点亮，圣诞快乐！',x,y);
+    }else if(item.kind){
+      selected=item;
+      highlight.position.copy(item.position);
+      highlight.visible=!item.glow;
+      stamp=performance.now();
+      if(item.glow){
+        const p=item.position.clone().applyMatrix4(tree.matrixWorld);
+        const radius=item.r*innerHeight*camera.projectionMatrix.elements[5]/(2*p.distanceTo(camera.position));
+        const cy=(1-p.project(camera).y)*innerHeight/2;
+        showTip(labels[item.kind],x,cy,radius);
+      }else showTip(labels[item.kind],x,y);
+    }else{
+      gifts.open(item);
+      const yTip=y-.115*innerHeight;
+      showTip(item.userData.label,x,yTip<80?y:yTip);
+    }
+  });
+  return {clear, update(now){
+    if(!selected)return;
+    const elapsed=(now-stamp)/1000;
+    if(elapsed>2.4||!decorations.visible)clear();
+    else if(selected.glow)selected.glow((.65+.35*Math.cos(8*elapsed))*(1-elapsed/2.4));
+    else highlight.scale.setScalar(selected.r*(1.15+.062*Math.sin(8*elapsed)));
+  }};
+}
