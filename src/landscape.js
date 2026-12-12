@@ -56,7 +56,7 @@ function night(scene, random, noise) {
         gl_FragColor = vec4(sky,1.);
       }`
   }))
-  dome.renderOrder = -10
+  dome.renderOrder = 10
   dome.frustumCulled = false
   scene.add(dome)
 

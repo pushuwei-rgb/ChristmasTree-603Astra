@@ -155,7 +155,8 @@ let t=0, last=performance.now(), due=last, raf;
 function loop(now) {
   if(document.hidden||lost)return;
   raf=requestAnimationFrame(loop);
-  if(now<due-.8)return;
+  // Allow a slightly early refresh without skipping the whole frame during gestures.
+  if(now<due-2)return;
   due=now-due>interval?now+interval:due+interval;
   const dt=T.MathUtils.clamp((now-last)/1000,0,.06);
   last=now;

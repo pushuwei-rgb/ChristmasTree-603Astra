@@ -119,7 +119,7 @@ export function addFir(parent,uniforms,lightField,sites) {
   wood.forEach((m,i)=>branches.setMatrixAt(i,m));
   parent.add(branches);
   const geometry=twigGeometry(rand);
-  const leaves=new T.InstancedMesh(geometry,new T.ShaderMaterial({
+  const material=new T.ShaderMaterial({
     uniforms:{...uniforms, lightField:{value:lightField}}, side:T.DoubleSide,
     vertexShader:`
       attribute float tone;
@@ -149,16 +149,32 @@ export function addFir(parent,uniforms,lightField,sites) {
       }
     `,
     fragmentShader:`varying vec3 vColor; void main(){gl_FragColor=vec4(vColor,1.);}`
-  }),sprays.length);
-  sprays.forEach(({matrix,s,frost},i)=>{
-    leaves.setMatrixAt(i,matrix);
-    leaves.setColorAt(i,new T.Color(rand(),frost,s));
   });
-  parent.add(leaves);
+  // Classify each twig once by its tip. Keep the outer silhouette dense at any angle.
+  const layers=[[],[],[]], tip=new T.Vector3();
+  for(const shoot of sprays){
+    tip.set(0,0,1.2).applyMatrix4(shoot.matrix);
+    const depth=radiusAt(tip.y)-Math.hypot(tip.x,tip.z);
+    shoot.color=new T.Color(rand(),shoot.frost,shoot.s);
+    layers[depth<.25?0:depth<.65?1:2].push(shoot);
+  }
+  const foliage=layers.map((layer,i)=>{
+    const leaves=new T.InstancedMesh(i?geometry.clone():geometry,material,layer.length);
+    layer.forEach(({matrix,color},j)=>{
+      leaves.setMatrixAt(j,matrix);
+      leaves.setColorAt(j,color);
+    });
+    // Write depth before shading the interior and the valley behind the tree.
+    leaves.renderOrder=i-3;
+    parent.add(leaves);
+    return leaves;
+  });
   return (quality,distance)=>{
     // The interleaved ordering keeps the entire twig covered at each distance.
     const fraction=1-.5*T.MathUtils.smoothstep(distance,10,21);
     const needles=Math.round([46,72,96][quality]*fraction);
-    geometry.setDrawRange(0,(5+needles)*3);
+    foliage[0].geometry.setDrawRange(0,(5+needles)*3);
+    foliage[1].geometry.setDrawRange(0,(5+Math.min(needles,44))*3);
+    foliage[2].geometry.setDrawRange(0,(5+Math.min(needles,17))*3);
   };
 }

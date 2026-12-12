@@ -59,6 +59,8 @@ export function createPost(renderer) {
       if(full.samples!==samples && full.width===w && full.height===h)full.dispose();
       full.setSize(w,h);
       full.samples=samples;
+      // The bundled r160 can discard MSAA depth after the scene. Bloom only reads color.
+      if(samples)renderer.properties.get(full).__ignoreDepthValues=true;
       mips.forEach((rt,i)=>{
         if(bloom)rt.setSize(Math.max(1,w>>(i+1)),Math.max(1,h>>(i+1)));
         else if(uniforms.bloom.value)rt.dispose();
