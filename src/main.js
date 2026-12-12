@@ -6,7 +6,7 @@ import { addOrnaments } from './ornaments.js';
 import { addFir } from './fir.js';
 import { lightStrings,topper } from './lights.js';
 import { createPost } from './post.js';
-import { illuminate,snowfield,snowfall } from './winter.js';
+import { illuminate,restoreReflections,snowfield,snowfall } from './winter.js';
 import { point,random,radiusAt,tau } from './util.js';
 import { bindPanel } from './panel.js';
 import { picking } from './picking.js';
@@ -64,8 +64,14 @@ controls.minPolarAngle=.64;
 controls.rotateSpeed=.64;
 controls.zoomSpeed=.88;
 controls.panSpeed=.73;
-const defaults={lit:true,mode:0,brightness:90,rhythm:2,snow:true,density:57,speed:55,big:false,decor:true,auto:true,quality:2};
+const phone=matchMedia('(max-width:720px), (pointer:coarse) and (max-height:720px)');
+const maxEdge=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+  ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+const defaults={lit:true,mode:0,brightness:90,rhythm:2,snow:true,density:57,speed:55,big:false,
+  decor:true,auto:true,quality:phone.matches?1:2,sharp:true,bloom:true,stats:false};
 const state={...defaults};
+const stats=document.querySelector('#stats'), error=document.querySelector('#error');
+let lost=false, frameCount=0, sampleStart=0;
 const center=new T.Vector3(0,3.92,0);
 const header=document.querySelector('header');
 const offset=new T.Vector3(), limit=new T.Vector3();
@@ -90,35 +96,46 @@ function frameCamera(){
 }
 frameCamera();
 function resize(){
-  const {innerWidth:w,innerHeight:h}=window;
-  const ratio=Math.min(devicePixelRatio*[.62,.8,1][state.quality],1.65,[900,1152,1440][state.quality]/h);
-  const width=Math.floor(w*ratio),height=Math.floor(h*ratio);
-  renderer.setSize(width,height,false);
-  post.resize(width,height,state.quality);
+  if(lost)return;
+  const w=canvas.clientWidth||innerWidth, h=canvas.clientHeight||innerHeight;
+  const long=Math.max(w,h), q=state.quality;
+  const clear=phone.matches && q>0 && state.sharp;
+  const eco=Math.min(devicePixelRatio,1.9,1600/long);
+  const ratio=phone.matches
+    ? clear ? 2560/long : eco*(q===0 ? .8 : 1)
+    : Math.min(devicePixelRatio*[.62,.8,1][q],[1,1.3,1.65][q],
+        [1600,2048,2560][q]/long,Math.sqrt([1440000,2359296,3686400][q]/(w*h)));
+  const scale=Math.min(ratio,maxEdge/long)*(1+Number.EPSILON);
+  const width=Math.max(1,Math.floor(w*scale)),height=Math.max(1,Math.floor(h*scale));
+  if(canvas.width!==width || canvas.height!==height)renderer.setSize(width,height,false);
+  const msaa=post.resize(width,height,q,state.bloom);
+  document.querySelector('#phoneResolution').hidden=!phone.matches;
+  document.querySelector('#renderSize').textContent='渲染 '+width+' × '+height;
+  document.querySelector('#antialias').textContent=msaa?'MSAA 开':'MSAA 关';
   camera.aspect=w/h;
   camera.fov=Math.max(35.5,T.MathUtils.radToDeg(2*Math.atan(.232/camera.aspect)));
   camera.updateProjectionMatrix();
   uniforms.scale.value=height*.5*camera.projectionMatrix.elements[5];
-  qualityFir(state.quality);
+  frameCount=0;
 }
 window.addEventListener('resize',resize);
-resize();
 function apply(key){
-  if(key==='quality')resize();
+  if(!key||key==='quality'||key==='sharp'||key==='bloom')resize();
+  if(key==='stats'||!key){frameCount=0;stats.textContent='正在测量帧率…'}
   if(key==='auto')lastInput=-Infinity;
   uniforms.mode.value=state.mode;
   uniforms.rhythm.value=state.rhythm;
   uniforms.size.value=state.big?2.25:1;
   strings.lights.visible=state.lit && state.brightness>0;
   snow.visible=state.snow;
-  snow.geometry.setDrawRange(0,Math.floor(snow.geometry.attributes.position.count*state.density/100));
+  const flakes=snow.geometry.attributes.position.count*[.4,.72,1][state.quality];
+  snow.geometry.setDrawRange(0,Math.floor(flakes*state.density/100));
   decorations.visible=state.decor;
 }
 let active=false, lastInput=-Infinity;
 const interaction=picking(canvas,camera,tree,sites,star,gifts,decorations);
 function reset(){
-  const reconfigure=state.quality!==defaults.quality;
-  Object.assign(state,defaults);
+  Object.assign(state,defaults,{quality:phone.matches?1:2});
   frameCamera();
   lastInput=-Infinity;
   tree.rotation.y=0;
@@ -126,7 +143,7 @@ function reset(){
   gifts.reset();
   star.reset();
   interaction.clear();
-  apply(reconfigure?'quality':'reset');
+  apply();
 }
 const status=bindPanel(state,apply,reset);
 apply();
@@ -136,7 +153,7 @@ controls.addEventListener('end',()=>{active=false;pause()});
 const interval=1000/60;
 let t=0, last=performance.now(), due=last, raf;
 function loop(now) {
-  if(document.hidden)return;
+  if(document.hidden||lost)return;
   raf=requestAnimationFrame(loop);
   if(now<due-.8)return;
   due=now-due>interval?now+interval:due+interval;
@@ -145,6 +162,7 @@ function loop(now) {
   t+=dt;
   controls.update();
   constrainCamera();
+  qualityFir(state.quality,controls.getDistance());
   const rotating=state.auto && !active && now-lastInput>5000;
   status(rotating);
   if(rotating)tree.rotation.y+=dt*.065;
@@ -161,10 +179,39 @@ function loop(now) {
   gifts.update(dt,t);
   renderer.info.reset();
   post.render(scene,camera);
+  if(state.stats){
+    if(frameCount===0)sampleStart=now;
+    if(now-sampleStart>=750){
+      const ms=(now-sampleStart)/frameCount;
+      stats.textContent=(1000/ms).toFixed(1)+' FPS · '+ms.toFixed(1)+' ms · '+canvas.width+' × '+canvas.height;
+      frameCount=0;
+      sampleStart=now;
+    }
+    frameCount++;
+  }
 }
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)cancelAnimationFrame(raf);
-  else {last=due=performance.now();raf=requestAnimationFrame(loop)}
+function syncLoop(){
+  cancelAnimationFrame(raf);
+  frameCount=0;
+  if(document.hidden||lost)return;
+  last=due=performance.now();
+  raf=requestAnimationFrame(loop);
+}
+document.addEventListener('visibilitychange',syncLoop);
+canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  lost=true;
+  active=false;
+  syncLoop();
+  error.textContent='图形连接暂时中断，正在等待恢复。若长时间未恢复，请刷新页面。';
+});
+canvas.addEventListener('webglcontextrestored',()=>{
+  // Three reuploads CPU-backed assets. The reflection map only existed on the GPU.
+  restoreReflections(scene,renderer);
+  lost=false;
+  resize();
+  error.textContent='';
+  syncLoop();
 });
 loop(last);
 performance.mark('ready');

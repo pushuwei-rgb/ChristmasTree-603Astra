@@ -155,5 +155,10 @@ export function addFir(parent,uniforms,lightField,sites) {
     leaves.setColorAt(i,new T.Color(rand(),frost,s));
   });
   parent.add(leaves);
-  return quality=>geometry.setDrawRange(0,(5+[46,72,96][quality])*3);
+  return (quality,distance)=>{
+    // The interleaved ordering keeps the entire twig covered at each distance.
+    const fraction=1-.5*T.MathUtils.smoothstep(distance,10,21);
+    const needles=Math.round([46,72,96][quality]*fraction);
+    geometry.setDrawRange(0,(5+needles)*3);
+  };
 }

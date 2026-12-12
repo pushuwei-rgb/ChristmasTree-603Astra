@@ -6,7 +6,7 @@ const V = THREE.Vector3;
 // texture store roughness and metalness, so the printed stars catch the light.
 function wrapping() {
   const colors = ['#b00a21', '#006457', '#ffe4b9', '#102e5d', '#ce172e', '#dbab57',
-    '#fdb94c', '#d10b28', '#edb657', '#58200b'];
+    '#fdb94c', '#d10b28', '#edb657', '#58200b', '#fff0cf'];
   const textures = [false, true].map(surface => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1024;
@@ -48,6 +48,15 @@ function wrapping() {
         for (const x of [10, 240]) c.fillRect(x, 0, 6, 256);
         c.globalAlpha = 0.12;
         for (let i = 0; i < 256; i += 5) c.fillRect(i, 0, 1, 256);
+      }
+      if (tile === 10) {
+        c.strokeStyle = surface ? '#0043c8' : '#b77d32';
+        c.lineWidth = 5;
+        c.strokeRect(20, 28, 178, 200);
+        c.fillStyle = surface ? '#009310' : '#85232b';
+        c.font = 'bold italic 94px Georgia, serif';
+        c.textAlign = 'center';
+        c.fillText('For You', 109, 156, 162);
       }
       c.restore();
     });
@@ -142,6 +151,26 @@ function bow(lid, w, d, y, satin) {
   const knot = new THREE.SphereGeometry(1, 14, 10);
   knot.scale(.103 * unit, .082 * unit, .11 * unit).translate(0, y + .093 * unit, 0);
   lid.append(knot, satin);
+}
+
+// The tag, eyelet and cord travel with the lid in the same draw call.
+function giftTag(lid, w, d, cap, side) {
+  const edge = d / 2 + .05, turn = side > 0 ? 0 : Math.PI;
+  const tag = new THREE.ShapeGeometry(new THREE.Shape([
+    [-.5, -.5], [.29, -.5], [.5, -.16], [.5, .16], [.29, .5], [-.5, .5]
+  ].map(([x, y]) => new THREE.Vector2(x, y))));
+  const uv = tag.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + uv.getX(i), .5 - uv.getY(i));
+  const eye = new V(-.135 * w, cap - .13 * w, edge);
+  tag.scale(.29 * w, .155 * w, 1).translate(-.106 * w, 0, 0).rotateZ(.32);
+  lid.append(tag.translate(eye.x, eye.y, eye.z).rotateY(turn), 10);
+  const ring = new THREE.TorusGeometry(.013 * w, .004, 4, 12);
+  lid.append(ring.translate(eye.x, eye.y, edge + .003).rotateY(turn), 8);
+  const cord = new THREE.CatmullRomCurve3([
+    new V(0, cap + .04, 0), new V(-.09 * w, cap + .027, edge * .8),
+    new V(eye.x, cap + .018, edge), eye
+  ]);
+  lid.append(new THREE.TubeGeometry(cord, 12, .005, 4).rotateY(turn), 8);
 }
 
 function texture(shadow) {
@@ -242,6 +271,7 @@ export function addGifts(scene) {
     lid.block(0, cap/2, 0, band, cap + .017, d + .065, satin);
     lid.block(0, cap/2, 0, w + .065, cap + .021, band, satin, true);
     bow(lid, w, d, cap + .01, satin);
+    if (w >= .8) giftTag(lid, w, d, cap, Math.sign(z));
     const top = lid.mesh();
     top.position.y = h;
     box.add(base.mesh(), top);

@@ -59,9 +59,28 @@ function starGeometry() {
   return geometry;
 }
 
+// Twist eight pressed ribs from pole to pole, with the stripe following each ridge.
+function stripedBauble() {
+  const geometry = new THREE.SphereGeometry(1, 48, 16);
+  const p = geometry.attributes.position, colors = [];
+  const band = [0x9e061c, 0xde0422, 0xde0422, 0xffba52, 0xfffae1, 0xd69b3a].map(c => new THREE.Color(c));
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const stripe = i % 49 % 6, turn = .65 * y;
+    const r = 1 - .025 * (1 - y*y) * (1 - Math.cos((stripe - 4) * TAU / 6));
+    p.setXYZ(i, r * (x * Math.cos(turn) - z * Math.sin(turn)), y,
+      r * (z * Math.cos(turn) + x * Math.sin(turn)));
+    colors.push(...band[stripe].toArray());
+  }
+  geometry.computeVertexNormals();
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return geometry;
+}
+
 function flakeGeometry() {
-  const edge = [[0.13, 0.225], [0.22, 0.42], [0.055, 0.34], [0.052, 0.49],
-    [0.27, 0.69], [0.205, 0.76], [0.055, 0.625], [0.055, 0.81], [0.095, 0.88]];
+  const edge = [[0.13, 0.225], [0.051, 0.266], [0.056, 0.34], [0.235, 0.50],
+    [0.19, 0.55], [0.052, 0.449], [0.05, 0.63], [0.216, 0.76],
+    [0.174, 0.82], [0.048, 0.735], [0.046, 0.856], [0.08, 0.891]];
   const arm = [...edge, [0, 1], ...edge.slice(1).reverse().map(([x, y]) => [-x, y])];
   const points = [];
   for (let i = 0; i < 6; i++) {
@@ -109,6 +128,7 @@ export function addOrnaments(parent, sites) {
   // Store all repeated parts in the tree's local coordinates, one draw per batch.
   const root = new THREE.Object3D(), part = new THREE.Object3D();
   const batches = [];
+  let owner;
   function batch(geometry, material) {
     const entries = [];
     batches.push({ geometry, material, entries });
@@ -117,12 +137,15 @@ export function addOrnaments(parent, sites) {
       part.scale.set(sx, sy, sz);
       part.rotation.z = roll;
       part.updateMatrix();
-      entries.push({ matrix: root.matrix.clone().multiply(part.matrix), color });
+      entries.push({ matrix: root.matrix.clone().multiply(part.matrix), color, owner });
     };
   }
 
   const sphere = new THREE.SphereGeometry(1, 28, 18);
   const bauble = batch(sphere, glass);
+  const stripedGlass = glass.clone();
+  stripedGlass.vertexColors = true;
+  const striped = batch(stripedBauble(), stripedGlass);
   const border = batch(sphere, trim);
   const crown = batch(lathe([[0.18, 0.957], [0.21, 1], [0.17, 1.03],
     [0.17, 1.12], [0.145, 1.155], [0, 1.155]], 16), gilt);
@@ -143,6 +166,7 @@ export function addOrnaments(parent, sites) {
   const ribbon = batch(box, gilt);
 
   sites.forEach(({ x, y, z, r, angle, kind }, i) => {
+    owner = sites[i];
     const tilt = 0.15 * Math.sin(i * 5.1);
     root.position.set(x, y, z);
     root.rotation.set(0, angle + 0.26 * Math.sin(i * 2.4), tilt, 'YXZ');
@@ -150,8 +174,12 @@ export function addOrnaments(parent, sites) {
     root.updateMatrix();
     let top = 1;
     if (kind in enamel) {
-      bauble(0, 1, 1, 1, 0, 0, enamel[kind]);
-      if (i % 7 < 3 && kind !== 'gold') border(0, 1.006);
+      owner.striped = kind === 'red' && i % 5 === 0;
+      if (owner.striped) striped();
+      else {
+        bauble(0, 1, 1, 1, 0, 0, enamel[kind]);
+        if (i % 7 < 3 && kind !== 'gold') border(0, 1.006);
+      }
       crown();
       top = 1.14;
     } else if (kind === 'bell') {
@@ -178,13 +206,14 @@ export function addOrnaments(parent, sites) {
   for (const { geometry, material, entries } of batches) {
     if (!entries.length) continue;
     const mesh = new THREE.InstancedMesh(geometry, material, entries.length);
+    mesh.userData.sites = entries.map(entry => entry.owner);
     entries.forEach(({ matrix, color }, i) => {
       mesh.setMatrixAt(i, matrix);
       if (color !== undefined) mesh.setColorAt(i, new THREE.Color(color));
     });
     if (geometry === crystal) {
       const tint = new THREE.Color();
-      sites.filter(site => site.kind === 'flake').forEach((site, i) => {
+      mesh.userData.sites.forEach((site, i) => {
         site.glow = strength => {
           mesh.setColorAt(i, tint.setRGB(1 + strength * 0.45, 1 + strength, 1 + strength * 1.25));
           mesh.instanceColor.needsUpdate = true;

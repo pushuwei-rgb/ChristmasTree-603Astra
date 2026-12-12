@@ -2,7 +2,7 @@ import * as T from 'three';
 import { random, mesh, points } from './util.js';
 
 // Procedural studio reflections include the cool sky, snowy ground and warm lights.
-export function illuminate(scene,renderer) {
+export function restoreReflections(scene,renderer) {
   const rnd=random(603), w=512,h=256;
   const data=new Float32Array(w*h*4);
   for(let y=0;y<h;y++) for(let x=0;x<w;x++){
@@ -26,6 +26,10 @@ export function illuminate(scene,renderer) {
   scene.environment=generator.fromEquirectangular(env).texture;
   generator.dispose();
   env.dispose();
+}
+
+export function illuminate(scene,renderer) {
+  restoreReflections(scene,renderer);
   scene.fog=new T.FogExp2(0x2d5182,.009);
   const key=new T.DirectionalLight(0xe0ecff,1.78);
   key.position.set(-6,9,5);

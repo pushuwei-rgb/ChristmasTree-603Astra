@@ -16,6 +16,8 @@
   <symbol id="bauble" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 6V4h6v2M12 4V1M4 14l4 2.5 4-3.5 4 3.5 4-2.5M7 12q1-2 3-2.7"/></symbol>
   <symbol id="orbit" viewBox="0 0 24 24"><path d="M8 6C4 7 2 8.5 2 11c0 3.2 4 5 10 5h2m2-10c4 1 6 2.5 6 5 0 1.7-1.2 2.8-3 3.6M11 13l3.5 3-3.5 3"/><circle cx="12" cy="8.5" r="2.4"/></symbol>
   <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M12 17v4m-5 0h10"/></symbol>
+  <symbol id="shine" viewBox="0 0 24 24"><path d="M10 3q0 9 8 10-8 1-8 9-1-8-8-9 7-1 8-10ZM19 2v6m-3-3h6"/></symbol>
+  <symbol id="meter" viewBox="0 0 24 24"><path d="M3 19v-6m6 6V5m6 14v-9m6 9V3"/></symbol>
   <symbol id="reset" viewBox="0 0 24 24"><path d="M4 5v5h5M4 10a8.3 8.3 0 1 1 .8 6"/></symbol>
   <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M4 15v5h5"/></symbol>
   <symbol id="leave" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></symbol>
@@ -64,8 +66,17 @@
     <div class="row"><h3><svg><use href="#bauble"/></svg>树上挂饰</h3><button data-switch="decor" aria-label="树上挂饰" role="switch"></button></div>
     <div class="row"><h3><svg><use href="#orbit"/></svg>自动旋转</h3><button data-switch="auto" aria-label="自动旋转" role="switch"></button></div>
     <div class="row"><h3><svg><use href="#screen"/></svg>画质</h3><div class="segment" data-key="quality" role="group" aria-label="画质"><button>低</button><button>中</button><button>高</button></div></div>
+    <div id="phoneResolution" hidden>
+      <div class="row">分辨率<div class="segment" data-key="sharp" role="group" aria-label="手机渲染分辨率"><button>省电</button><button>清晰 2560</button></div></div>
+      <p id="resolutionHint"></p>
+    </div>
+    <div class="row"><h3><svg><use href="#shine"/></svg>辉光 Bloom</h3><button data-switch="bloom" aria-label="辉光 Bloom" role="switch"></button></div>
+    <div class="row"><h3><svg><use href="#meter"/></svg>显示帧率</h3><button data-switch="stats" aria-label="显示帧率" role="switch"></button></div>
+    <div class="row output-size"><span id="renderSize"></span><span id="antialias"></span></div>
   </section>
 </aside>
+<div id="touchHelp">单指旋转 · 双指缩放或平移<br><span>轻触星星、挂饰和礼盒</span></div>
+<div id="stats" hidden></div>
 <div id="tip" role="status" hidden></div>
 <footer>
   <div class="info">

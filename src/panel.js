@@ -7,16 +7,22 @@ export function bindPanel(state,apply,reset) {
     panel.hidden=value;
     expand.hidden=!value;
   }
-  const compact=matchMedia('(max-width:880px),(max-aspect-ratio:6/5)');
+  const compact=matchMedia('(max-width:880px),(max-aspect-ratio:6/5),(pointer:coarse) and (max-height:720px)');
   collapse(compact.matches);
   compact.addEventListener('change',()=>collapse(compact.matches));
   expand.onclick=()=>collapse(false);
   $('#collapsePanel').onclick=()=>collapse(true);
+  const help=$('#touchHelp');
+  $('canvas').addEventListener('pointerdown',()=>help.hidden=true,{once:true});
+  setTimeout(()=>help.hidden=true,6500);
+  if(!document.fullscreenEnabled)$('#fullscreen').hidden=true;
 
   function refresh(){
     for(const el of all('[data-switch]'))el.setAttribute('aria-checked',state[el.dataset.switch]);
     for(const group of all('[data-key]')){
-      [...group.children].forEach((button,i)=>button.setAttribute('aria-pressed',+state[group.dataset.key]===i));
+      const key=group.dataset.key;
+      const value=key==='sharp' && state.quality===0?0:+state[key];
+      [...group.children].forEach((button,i)=>button.setAttribute('aria-pressed',value===i));
     }
     for(const el of all('input')){
       el.value=state[el.id];
@@ -29,10 +35,22 @@ export function bindPanel(state,apply,reset) {
       for(const el of group.querySelectorAll('button,input,select'))el.disabled=off;
     }
     $('#rhythm').selectedIndex=state.rhythm;
+    $('#resolutionHint').textContent=state.quality===0?'低档使用省电分辨率，选清晰将切至中档。':
+      state.sharp?'渲染长边 2560 像素，受设备上限约束。':'省电模式的渲染长边不超过 1600 像素。';
+    $('#stats').hidden=!state.stats;
+    if(state.stats)help.hidden=true;
     $('#color').textContent=state.lit&&state.brightness?['暖金灯光','彩色灯光','冰蓝灯光'][state.mode]:'灯串已关';
     $('#weather').textContent=!state.snow||!state.density?'无雪':!state.speed?'雪花静止':state.big?'大雪纷飞':'正在飘雪';
   }
   function change(key,value){
+    if(key==='sharp' && value && state.quality===0){
+      state.quality=1;
+      state.bloom=true;
+    }
+    if(key==='quality' && value!==state.quality){
+      if(value===0)state.bloom=false;
+      else if(state.quality===0)state.bloom=true;
+    }
     state[key]=value;
     apply(key);
     refresh();
@@ -43,7 +61,7 @@ export function bindPanel(state,apply,reset) {
   }
   for(const group of all('[data-key]')){
     const key=group.dataset.key;
-    [...group.children].forEach((button,i)=>button.onclick=()=>change(key,key==='big'?!!i:i));
+    [...group.children].forEach((button,i)=>button.onclick=()=>change(key,typeof state[key]==='boolean'?!!i:i));
   }
   for(const el of all('input'))el.oninput=()=>change(el.id,+el.value);
   $('#rhythm').onchange=e=>change('rhythm',e.target.selectedIndex);

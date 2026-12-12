@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { showTip,hideTip } from './panel.js';
+import { radiusAt } from './util.js';
 
 const labels={red:'红宝石彩球',gold:'鎏金彩球',silver:'银霜彩球',blue:'蓝宝石彩球',
   star:'金色星饰',flake:'水晶雪花',bell:'平安铃铛',parcel:'圣诞小礼物'};
@@ -19,24 +20,36 @@ export function picking(canvas,camera,tree,sites,star,gifts,decorations) {
       void main(){gl_FragColor=vec4(vec3(1.,.63,.13)*(.15+rim*6.),1.);}`
   }));
   tree.add(highlight);
+  // A CPU-only inner profile blocks clicks through the trunk and dense boughs.
+  // Leave the outer sprays open and avoid raycasting millions of needles.
+  const profile=[[.46,0],[.62,.6],[.23,.6],[.23,.96],
+    ...[.96,2,4,6,7,7.7].map(y=>[radiusAt(y)*.96,y])];
+  const core=new T.Mesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),32));
+  const solids=[core,...gifts.targets,...star.star.children.filter(o=>o.isMesh)];
+  const targets=[...solids,...decorations.children];
   const pointer=new T.Vector2();
-  function pick(x,y){
-    pointer.set(2*x/innerWidth-1,1-2*y/innerHeight);
+  function pick(x,y,touch=false){
+    const rect=canvas.getBoundingClientRect();
+    pointer.set(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height);
     ray.setFromCamera(pointer,camera);
-    sphere.set(star.star.position,.574);
-    if(ray.ray.intersectsSphere(sphere))return star;
-    let nearest=Infinity, object=null;
-    const box=ray.intersectObjects(gifts.targets,true)[0];
-    if(box){
-      object=box.object.parent;
-      nearest=box.distance;
+    core.matrixWorld.copy(tree.matrixWorld);
+    const first=ray.intersectObjects(decorations.visible?targets:solids,true)[0];
+    if(first && first.object!==core){
+      const {object,instanceId}=first;
+      if(object.parent===star.star)return star;
+      if(object.isInstancedMesh)return object.userData.sites[instanceId];
+      return object.parent;
     }
-    // Test the small ornament bounds in world space, skipping the far side of the canopy.
-    if(decorations.visible)for(const site of sites){
+    if(!decorations.visible)return null;
+
+    // Accept the centre of the crystal cut-out and small finger misses only
+    // when no solid object was hit. Never reach through the core.
+    let nearest=first?.distance??Infinity, object=null;
+    for(const site of sites){
+      if(!touch && site.kind!=='flake')continue;
       sphere.center.copy(site.position).applyMatrix4(tree.matrixWorld);
-      const p=sphere.center;
-      if(p.x*camera.position.x+p.z*camera.position.z+.36*(camera.position.y-p.y)<-.06)continue;
-      sphere.radius=site.r*1.12;
+      const pixel=2*sphere.center.distanceTo(camera.position)/(rect.height*camera.projectionMatrix.elements[5]);
+      sphere.radius=touch?Math.min(site.r*1.22,site.r+4*pixel):site.r*.17;
       if(ray.ray.intersectSphere(sphere,hit)){
         const distance=hit.distanceTo(camera.position);
         if(distance<nearest){nearest=distance;object=site}
@@ -69,7 +82,7 @@ export function picking(canvas,camera,tree,sites,star,gifts,decorations) {
     canvas.style.cursor='grab';
     if(!start||e.button!==0)return;
     start=null;
-    const x=e.clientX,y=e.clientY, item=pick(x,y);
+    const x=e.clientX,y=e.clientY, item=pick(x,y,e.pointerType==='touch');
     if(!item)return;
     canvas.style.cursor='pointer';
     if(item===star){
@@ -85,7 +98,7 @@ export function picking(canvas,camera,tree,sites,star,gifts,decorations) {
         const radius=item.r*innerHeight*camera.projectionMatrix.elements[5]/(2*p.distanceTo(camera.position));
         const cy=(1-p.project(camera).y)*innerHeight/2;
         showTip(labels[item.kind],x,cy,radius);
-      }else showTip(labels[item.kind],x,y);
+      }else showTip(item.striped?'螺旋糖霜彩球':labels[item.kind],x,y);
     }else{
       gifts.open(item);
       const yTip=y-.115*innerHeight;
